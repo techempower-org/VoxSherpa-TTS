@@ -251,6 +251,38 @@ public class KokoroEngine {
         ttsFrontendDataPath = destDir.getAbsolutePath();
     }
 
+    // ── Lexicon / Chinese frontend ───────────────────────────────────────────
+    // storyvox #197 — an explicit per-voice lexicon override replaces the
+    // default lexicon wiring (empty string = no override). When unset, use
+    // upstream's multi-lingual setup: English + Chinese lexicons, the Jieba
+    // segmentation dictionary and the Chinese FST rules (phone/date/number)
+    // extracted from tts_frontend.zip.
+    static void applyFrontend(OfflineTtsKokoroModelConfig kokoroConfig, OfflineTtsConfig config,
+                              String frontendDir, String lexiconOverride) {
+        if (lexiconOverride != null && !lexiconOverride.isEmpty()) {
+            kokoroConfig.setLexicon(lexiconOverride);
+        } else if (frontendDir != null && !frontendDir.isEmpty()) {
+            String lexiconEn = new File(frontendDir, "lexicon-us-en.txt").getAbsolutePath();
+            String lexiconZh = new File(frontendDir, "lexicon-zh.txt").getAbsolutePath();
+
+            // Always set both lexicons for multi-language support
+            kokoroConfig.setLexicon(lexiconEn + "," + lexiconZh);
+
+            // Set Jieba dictionary directory for Chinese word segmentation
+            File dictFolder = new File(frontendDir, "dict");
+            if (dictFolder.exists()) {
+                kokoroConfig.setDictDir(dictFolder.getAbsolutePath());
+            }
+
+            // Set FST rules for Chinese parsing
+            String phoneZh = new File(frontendDir, "phone-zh.fst").getAbsolutePath();
+            String dateZh = new File(frontendDir, "date-zh.fst").getAbsolutePath();
+            String numberZh = new File(frontendDir, "number-zh.fst").getAbsolutePath();
+
+            config.setRuleFsts(phoneZh + "," + dateZh + "," + numberZh);
+        }
+    }
+
     // ── Provider fallback: XNNPACK → CPU ────────────────────────────────────
     private OfflineTts createTtsWithFallback(String onnxPath, String tokensPath, String voicesBinPath) {
         String[] providers = {"xnnpack", "cpu"};
@@ -291,36 +323,7 @@ public class KokoroEngine {
 
                 OfflineTtsConfig config = new OfflineTtsConfig();
 
-                // ── Lexicon / Chinese frontend ───────────────────────────
-                // storyvox #197 — an explicit per-voice lexicon override
-                // replaces the default lexicon wiring (empty string = no
-                // override). When unset, fall back to upstream's
-                // multi-lingual setup: English + Chinese lexicons, the Jieba
-                // segmentation dictionary, and the Chinese FST rules
-                // (phone/date/number) extracted from tts_frontend.zip.
-                String lex = voiceLexicon;
-                if (lex != null && !lex.isEmpty()) {
-                    kokoroConfig.setLexicon(lex);
-                } else if (ttsFrontendDataPath != null && !ttsFrontendDataPath.isEmpty()) {
-                    String lexiconEn = new File(ttsFrontendDataPath, "lexicon-us-en.txt").getAbsolutePath();
-                    String lexiconZh = new File(ttsFrontendDataPath, "lexicon-zh.txt").getAbsolutePath();
-
-                    // Always set both lexicons for multi-language support
-                    kokoroConfig.setLexicon(lexiconEn + "," + lexiconZh);
-
-                    // Set Jieba dictionary directory for Chinese word segmentation
-                    File dictFolder = new File(ttsFrontendDataPath, "dict");
-                    if (dictFolder.exists()) {
-                        kokoroConfig.setDictDir(dictFolder.getAbsolutePath());
-                    }
-
-                    // Set FST rules for Chinese parsing
-                    String phoneZh = new File(ttsFrontendDataPath, "phone-zh.fst").getAbsolutePath();
-                    String dateZh = new File(ttsFrontendDataPath, "date-zh.fst").getAbsolutePath();
-                    String numberZh = new File(ttsFrontendDataPath, "number-zh.fst").getAbsolutePath();
-
-                    config.setRuleFsts(phoneZh + "," + dateZh + "," + numberZh);
-                }
+                applyFrontend(kokoroConfig, config, ttsFrontendDataPath, voiceLexicon);
 
                 OfflineTtsModelConfig modelConfig = new OfflineTtsModelConfig();
                 modelConfig.setKokoro(kokoroConfig);

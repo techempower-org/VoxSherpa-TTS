@@ -117,6 +117,8 @@ dependencies {
     // `test` source set above for why these run on the JVM without
     // needing an Android emulator.
     testImplementation 'junit:junit:4.13.2'
+    // KokoroFrontendTest builds sherpa-onnx's Kotlin config classes on the JVM.
+    testImplementation 'org.jetbrains.kotlin:kotlin-stdlib:1.9.0'
 }
 
 // JitPack publishing — invokes `publishToMavenLocal` on a tagged build and
