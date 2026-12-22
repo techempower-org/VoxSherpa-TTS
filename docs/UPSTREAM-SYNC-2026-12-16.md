@@ -17,7 +17,7 @@ The **engine AAR** (`engine-lib`, published through JitPack as `com.github.teche
 | Verdict | Commits |
 |---|---|
 | In the fork already (content identical, or our own work upstreamed) | 6 |
-| **Later**, tracked: zh Kokoro crash fix, issue #8 (port by 2027-01-15 or when a consumer ships a zh voice) | 2 |
+| **Later**, tracked: zh Kokoro crash fix, issue #8 (corrected 12-22: the code port is already on main since #5; open: a zh load test on a device) | 2 |
 | Skip, engine-relevant with a reason (V4.0 rewrite, MMS, HTTP-API docs) | 5 |
 | Skip: app only, upstream CI, upstream docs/website, merge commits | 78 |
 | **Pick now** | **0** |
@@ -42,8 +42,8 @@ How it was checked: for each upstream commit that touches an AAR class, its patc
 | `c7e2c84` | 2026-05-10 | Update index.html | skip: upstream's docs and website |
 | `1a9b661` | 2026-05-11 | Merge pull request #24 from CodeBySonu95/main | skip: merge commit (its content is judged in the commits it merges) |
 | `430e8fc` | 2026-05-11 | Merge pull request #25 from CodeBySonu95/engine-lib | skip: merge commit (its content is judged in the commits it merges) |
-| `a7dc116` | 2026-05-13 | Chinese Voice crash fix | **later** (tracked, see below): zh (Chinese) Kokoro crash fix; needs the 9 MB `tts_frontend.zip` asset and a port onto our engine |
-| `193b690` | 2026-05-13 | Chinese Voice crash fix | **later** (tracked, see below): zh (Chinese) Kokoro crash fix; needs the 9 MB `tts_frontend.zip` asset and a port onto our engine |
+| `a7dc116` | 2026-05-13 | Chinese Voice crash fix | **have** (corrected 12-22: merged in #5): zh Kokoro crash fix; the app ships `tts_frontend.zip`, AAR consumers supply their own; #8 keeps the zh load test |
+| `193b690` | 2026-05-13 | Chinese Voice crash fix | **have** (corrected 12-22: merged in #5): zh Kokoro crash fix; the app ships `tts_frontend.zip`, AAR consumers supply their own; #8 keeps the zh load test |
 | `2741b9e` | 2026-05-22 | Create README.md | skip: upstream's docs and website |
 | `3c934a3` | 2026-05-22 | Create VERSIONS.md | skip: upstream's docs and website |
 | `27ac037` | 2026-05-22 | Create CHANGELOG.md | skip: upstream's docs and website |

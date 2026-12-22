@@ -220,6 +220,8 @@ public class KokoroEngine {
     // tts_frontend.zip into files/tts_frontend_data on first use; the
     // extracted lexicons + Jieba dict + FST rules let Kokoro render
     // Chinese without crashing eSpeak on out-of-vocabulary words.
+    // The engine AAR does not bundle the zip (9 MB): an app that reads Chinese
+    // puts it in its own assets, as with espeak-ng-data.zip.
     private synchronized void extractTtsFrontendData(Context context) {
         if (context == null) return;
         File destDir = new File(context.getFilesDir(), "tts_frontend_data");
@@ -262,11 +264,10 @@ public class KokoroEngine {
         if (lexiconOverride != null && !lexiconOverride.isEmpty()) {
             kokoroConfig.setLexicon(lexiconOverride);
         } else if (frontendDir != null && !frontendDir.isEmpty()) {
-            String lexiconEn = new File(frontendDir, "lexicon-us-en.txt").getAbsolutePath();
-            String lexiconZh = new File(frontendDir, "lexicon-zh.txt").getAbsolutePath();
-
-            // Always set both lexicons for multi-language support
-            kokoroConfig.setLexicon(lexiconEn + "," + lexiconZh);
+            // Name only files that are there: sherpa-onnx rejects the whole config on a missing
+            // lexicon or FST, which would fail every Kokoro load for a consumer without the asset.
+            String lexicons = presentFiles(frontendDir, "lexicon-us-en.txt", "lexicon-zh.txt");
+            if (!lexicons.isEmpty()) kokoroConfig.setLexicon(lexicons);
 
             // Set Jieba dictionary directory for Chinese word segmentation
             File dictFolder = new File(frontendDir, "dict");
@@ -274,13 +275,21 @@ public class KokoroEngine {
                 kokoroConfig.setDictDir(dictFolder.getAbsolutePath());
             }
 
-            // Set FST rules for Chinese parsing
-            String phoneZh = new File(frontendDir, "phone-zh.fst").getAbsolutePath();
-            String dateZh = new File(frontendDir, "date-zh.fst").getAbsolutePath();
-            String numberZh = new File(frontendDir, "number-zh.fst").getAbsolutePath();
-
-            config.setRuleFsts(phoneZh + "," + dateZh + "," + numberZh);
+            String ruleFsts = presentFiles(frontendDir, "phone-zh.fst", "date-zh.fst", "number-zh.fst");
+            if (!ruleFsts.isEmpty()) config.setRuleFsts(ruleFsts);
         }
+    }
+
+    /** Comma-joined paths of {@code names} under {@code dir}, or "" unless every one is a non-empty file. */
+    private static String presentFiles(String dir, String... names) {
+        StringBuilder joined = new StringBuilder();
+        for (String name : names) {
+            File f = new File(dir, name);
+            if (!f.isFile() || f.length() == 0) return "";
+            if (joined.length() > 0) joined.append(',');
+            joined.append(f.getAbsolutePath());
+        }
+        return joined.toString();
     }
 
     // ── Provider fallback: XNNPACK → CPU ────────────────────────────────────
