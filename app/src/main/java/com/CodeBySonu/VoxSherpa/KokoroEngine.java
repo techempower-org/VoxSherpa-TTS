@@ -220,6 +220,8 @@ public class KokoroEngine {
     // tts_frontend.zip into files/tts_frontend_data on first use; the
     // extracted lexicons + Jieba dict + FST rules let Kokoro render
     // Chinese without crashing eSpeak on out-of-vocabulary words.
+    // The engine AAR does not bundle the zip (9 MB): an app that reads Chinese
+    // puts it in its own assets, as with espeak-ng-data.zip.
     private synchronized void extractTtsFrontendData(Context context) {
         if (context == null) return;
         File destDir = new File(context.getFilesDir(), "tts_frontend_data");
@@ -249,6 +251,45 @@ public class KokoroEngine {
             } catch (Exception ignored) {}
         }
         ttsFrontendDataPath = destDir.getAbsolutePath();
+    }
+
+    // ── Lexicon / Chinese frontend ───────────────────────────────────────────
+    // storyvox #197 — an explicit per-voice lexicon override replaces the
+    // default lexicon wiring (empty string = no override). When unset, use
+    // upstream's multi-lingual setup: English + Chinese lexicons, the Jieba
+    // segmentation dictionary and the Chinese FST rules (phone/date/number)
+    // extracted from tts_frontend.zip.
+    static void applyFrontend(OfflineTtsKokoroModelConfig kokoroConfig, OfflineTtsConfig config,
+                              String frontendDir, String lexiconOverride) {
+        if (lexiconOverride != null && !lexiconOverride.isEmpty()) {
+            kokoroConfig.setLexicon(lexiconOverride);
+        } else if (frontendDir != null && !frontendDir.isEmpty()) {
+            // Name only files that are there: sherpa-onnx rejects the whole config on a missing
+            // lexicon or FST, which would fail every Kokoro load for a consumer without the asset.
+            String lexicons = presentFiles(frontendDir, "lexicon-us-en.txt", "lexicon-zh.txt");
+            if (!lexicons.isEmpty()) kokoroConfig.setLexicon(lexicons);
+
+            // Set Jieba dictionary directory for Chinese word segmentation
+            File dictFolder = new File(frontendDir, "dict");
+            if (dictFolder.exists()) {
+                kokoroConfig.setDictDir(dictFolder.getAbsolutePath());
+            }
+
+            String ruleFsts = presentFiles(frontendDir, "phone-zh.fst", "date-zh.fst", "number-zh.fst");
+            if (!ruleFsts.isEmpty()) config.setRuleFsts(ruleFsts);
+        }
+    }
+
+    /** Comma-joined paths of {@code names} under {@code dir}, or "" unless every one is a non-empty file. */
+    private static String presentFiles(String dir, String... names) {
+        StringBuilder joined = new StringBuilder();
+        for (String name : names) {
+            File f = new File(dir, name);
+            if (!f.isFile() || f.length() == 0) return "";
+            if (joined.length() > 0) joined.append(',');
+            joined.append(f.getAbsolutePath());
+        }
+        return joined.toString();
     }
 
     // ── Provider fallback: XNNPACK → CPU ────────────────────────────────────
@@ -291,36 +332,7 @@ public class KokoroEngine {
 
                 OfflineTtsConfig config = new OfflineTtsConfig();
 
-                // ── Lexicon / Chinese frontend ───────────────────────────
-                // storyvox #197 — an explicit per-voice lexicon override
-                // replaces the default lexicon wiring (empty string = no
-                // override). When unset, fall back to upstream's
-                // multi-lingual setup: English + Chinese lexicons, the Jieba
-                // segmentation dictionary, and the Chinese FST rules
-                // (phone/date/number) extracted from tts_frontend.zip.
-                String lex = voiceLexicon;
-                if (lex != null && !lex.isEmpty()) {
-                    kokoroConfig.setLexicon(lex);
-                } else if (ttsFrontendDataPath != null && !ttsFrontendDataPath.isEmpty()) {
-                    String lexiconEn = new File(ttsFrontendDataPath, "lexicon-us-en.txt").getAbsolutePath();
-                    String lexiconZh = new File(ttsFrontendDataPath, "lexicon-zh.txt").getAbsolutePath();
-
-                    // Always set both lexicons for multi-language support
-                    kokoroConfig.setLexicon(lexiconEn + "," + lexiconZh);
-
-                    // Set Jieba dictionary directory for Chinese word segmentation
-                    File dictFolder = new File(ttsFrontendDataPath, "dict");
-                    if (dictFolder.exists()) {
-                        kokoroConfig.setDictDir(dictFolder.getAbsolutePath());
-                    }
-
-                    // Set FST rules for Chinese parsing
-                    String phoneZh = new File(ttsFrontendDataPath, "phone-zh.fst").getAbsolutePath();
-                    String dateZh = new File(ttsFrontendDataPath, "date-zh.fst").getAbsolutePath();
-                    String numberZh = new File(ttsFrontendDataPath, "number-zh.fst").getAbsolutePath();
-
-                    config.setRuleFsts(phoneZh + "," + dateZh + "," + numberZh);
-                }
+                applyFrontend(kokoroConfig, config, ttsFrontendDataPath, voiceLexicon);
 
                 OfflineTtsModelConfig modelConfig = new OfflineTtsModelConfig();
                 modelConfig.setKokoro(kokoroConfig);
